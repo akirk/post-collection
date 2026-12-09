@@ -727,6 +727,12 @@ namespace {
 			return $wp_error ? new WP_Error( 'invalid-post', 'Invalid post.' ) : 0;
 		}
 		foreach ( $postarr as $key => $value ) {
+			if ( 'meta_input' === $key && is_array( $value ) ) {
+				foreach ( $value as $meta_key => $meta_value ) {
+					update_post_meta( $post_id, $meta_key, $meta_value );
+				}
+				continue;
+			}
 			$GLOBALS['wp_test_posts'][ $post_id ]->$key = $value;
 		}
 		return $post_id;
@@ -1136,6 +1142,41 @@ namespace {
 
 	function date_i18n( $format, $timestamp = false, $gmt = false ) {
 		return date( $format, $timestamp ?: time() );
+	}
+
+	function check_ajax_referer( $action = -1, $query_arg = false, $die = true ) {
+		$nonce = '';
+		if ( $query_arg && isset( $_REQUEST[ $query_arg ] ) ) {
+			$nonce = $_REQUEST[ $query_arg ];
+		} elseif ( isset( $_REQUEST['_ajax_nonce'] ) ) {
+			$nonce = $_REQUEST['_ajax_nonce'];
+		} elseif ( isset( $_REQUEST['_wpnonce'] ) ) {
+			$nonce = $_REQUEST['_wpnonce'];
+		}
+
+		return wp_verify_nonce( $nonce, $action );
+	}
+
+	function download_url( $url, $timeout = 300, $signature_verification = false ) {
+		if ( isset( $GLOBALS['wp_test_download_url_callback'] ) && is_callable( $GLOBALS['wp_test_download_url_callback'] ) ) {
+			return call_user_func( $GLOBALS['wp_test_download_url_callback'], $url, $timeout, $signature_verification );
+		}
+		return $GLOBALS['wp_test_download_url_responses'][ $url ] ?? new WP_Error( 'http_404', 'Not found.' );
+	}
+
+	function media_handle_sideload( $file_array, $post_id = 0, $desc = null, $post_data = array() ) {
+		if ( isset( $GLOBALS['wp_test_media_handle_sideload_callback'] ) && is_callable( $GLOBALS['wp_test_media_handle_sideload_callback'] ) ) {
+			return call_user_func( $GLOBALS['wp_test_media_handle_sideload_callback'], $file_array, $post_id, $desc, $post_data );
+		}
+		return new WP_Error( 'sideload_failed', 'Sideload failed.' );
+	}
+
+	function wp_delete_file( $file ) {
+		$GLOBALS['wp_test_deleted_files'][] = $file;
+	}
+
+	function wp_get_attachment_url( $attachment_id = 0 ) {
+		return $GLOBALS['wp_test_attachment_urls'][ (int) $attachment_id ] ?? '';
 	}
 
 	require_once __DIR__ . '/../class-extracted-page.php';

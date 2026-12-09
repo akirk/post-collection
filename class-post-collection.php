@@ -3929,17 +3929,23 @@ class Post_Collection {
 		$processor = new WP_HTML_Tag_Processor( $post->post_content );
 		while ( $processor->next_tag( 'IMG' ) ) {
 			$src = $processor->get_attribute( 'src' );
-			if ( ! is_string( $src ) ) {
-				$src = '';
-			}
-			$p = wp_parse_url( $src );
-			if ( $p['host'] === $home_host ) {
+			if ( ! is_string( $src ) || '' === $src ) {
 				continue;
 			}
-			$filename = basename( $p['path'] );
+			$p = wp_parse_url( $src );
+			if ( ! is_array( $p ) || empty( $p['host'] ) || ! in_array( strtolower( $p['scheme'] ?? '' ), array( 'http', 'https' ), true ) ) {
+				continue;
+			}
+			if ( $home_host && strtolower( $p['host'] ) === strtolower( $home_host ) ) {
+				continue;
+			}
+			$filename = ! empty( $p['path'] ) ? basename( $p['path'] ) : '';
 
 			// download the url to a temp file
 			$tmp_file = download_url( $src );
+			if ( is_wp_error( $tmp_file ) ) {
+				continue;
+			}
 
 			// now put that file into the media library
 			$attachment_id = media_handle_sideload(
@@ -3958,6 +3964,9 @@ class Post_Collection {
 			}
 
 			$new_src = wp_get_attachment_url( $attachment_id );
+			if ( ! $new_src ) {
+				continue;
+			}
 			$processor->set_attribute( 'src', $new_src );
 
 			$old_srcset = $processor->get_attribute( 'srcset' );
@@ -3974,15 +3983,12 @@ class Post_Collection {
 				'images-downloaded' => true,
 			),
 		);
-		$updated_post = wp_update_post( $post_data );
+		$updated_post = wp_update_post( $post_data, true );
 
 		if ( is_wp_error( $updated_post ) ) {
 			wp_send_json_error( $updated_post );
 			exit;
 		}
-
-		wp_update_post( $post_data );
-		$this->update_extracted_item_meta( $post->ID, $item );
 
 		wp_send_json_success(
 			array(
