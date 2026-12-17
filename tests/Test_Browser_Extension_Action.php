@@ -48,6 +48,57 @@ class Test_Browser_Extension_Action extends TestCase {
 		$this->plugin->register_site_config( new Archive_Is() );
 	}
 
+	public function test_blummy_saves_an_edited_capture_only_for_the_configured_user_and_collection() {
+		$collection = $this->create_collection_term( 93, 'reading', 'Reading' );
+		$this->create_collection_term( 94, 'other', 'Other' );
+		$this->plugin->download_item = new ExtractedPage( 'https://source.example/post', 'Original', '<p>Article body.</p>' );
+		$previous_user = get_current_user_id();
+		$previous_post = $_POST;
+		try {
+			wp_set_current_user( 99 );
+			$link = $this->plugin->get_blummy_url( $collection );
+			$this->assertStringStartsWith( 'https://blummy.com/#add=', $link );
+			$action = json_decode( rawurldecode( explode( '#add=', $link )[1] ), true );
+			$this->assertSame( array( 'title', 'tags' ), array_column( $action['inputs'], 'name' ) );
+			$this->assertSame( '{page_title}', $action['inputs'][0]['default'] );
+			$this->assertSame( '{page_html}', $action['fields']['html'] );
+			$this->assertArrayNotHasKey( 'key', $action['fields'] );
+
+			$_POST = $action['fields'];
+			$_POST['url']   = 'https://source.example/post';
+			$_POST['html']  = '<article>Article body.</article>';
+			$_POST['title'] = 'Edited';
+			$_POST['tags']  = 'food, travel';
+			wp_set_current_user( 98 );
+			$this->assertFalse( $this->submit_blummy()['success'] );
+			wp_set_current_user( 99 );
+			$_POST['collection_id'] = '94';
+			$this->assertFalse( $this->submit_blummy()['success'] );
+			$this->assertEmpty( $GLOBALS['wp_test_posts'] );
+
+			$_POST['collection_id'] = '93';
+			$result = $this->submit_blummy();
+			$this->assertTrue( $result['success'] );
+			$this->assertStringContainsString( '/post-collection/reading/', $result['url'] );
+			$this->assertSame( $_POST['html'], $this->plugin->download_html );
+			$post = reset( $GLOBALS['wp_test_posts'] );
+			$this->assertSame( 'Edited', $post->post_title );
+			$this->assertSame( array( 'food', 'travel' ), $GLOBALS['wp_test_terms'][ $post->ID ][ $this->plugin->get_tag_taxonomy() ] );
+		} finally {
+			wp_set_current_user( $previous_user );
+			$_POST = $previous_post;
+		}
+	}
+
+	private function submit_blummy() {
+		try {
+			$this->plugin->ajax_blummy_save();
+			$this->fail( 'Expected a JSON response.' );
+		} catch ( WP_Test_Json_Response $response ) {
+			return $response->data;
+		}
+	}
+
 	/** @dataProvider submitted_titles */
 	public function test_only_unmodified_page_titles_are_replaced( $submitted_title, $expected_title ) {
 		$collection = $this->create_collection_term( 91, 'x-posts', 'X posts' );

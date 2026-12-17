@@ -21,6 +21,7 @@ Collected posts live in their own custom post type and are grouped by a Post Col
 
 ### Save things
 
+- Open a collection and choose **Add to Blummy** at the top right. Review the action and allow access to your site. While signed in to WordPress, use [Blummy](https://blummy.com/) to send the page HTML directly to the collection, edit the title and tags, and see the save result. Each collection has its own action. Friends is optional.
 - Save any URL from the **Post Collection** app on your site's frontend, from a bookmarklet in Tools, or from the [Friends browser extension](https://chromewebstore.google.com/detail/friends/ledbghpaplkpclndlommpbokndieflhl).
 - The article text is extracted from the page, and external images can be downloaded into your media library so the copy is self-contained.
 - Site configurations handle pages that do not yield to a plain fetch: YouTube videos are stored as embeds, archive.is snapshots are resolved, and there is a fallback path for Cloudflare-protected pages.
