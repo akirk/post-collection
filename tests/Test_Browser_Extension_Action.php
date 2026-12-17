@@ -228,6 +228,28 @@ class Test_Browser_Extension_Action extends TestCase {
 		$this->assertStringContainsString( 'src="https://archive.is/MT8fM/other.webp"', $this->plugin->download_html );
 	}
 
+	public function test_wallhop_save_uses_publisher_identity_and_preserves_asset_base() {
+		$this->plugin->register_site_config( new \PostCollection\SiteConfig\Wallhop() );
+		$collection = $this->create_collection_term( 3, 'wallhop', 'WallHop' );
+		$this->plugin->download_item = new ExtractedPage( 'https://example.com/article', 'Article', '<p>Saved article.</p>' );
+
+		$result = $this->plugin->friends_browser_extension_action_save(
+			null,
+			$this->create_request( $collection->term_id, array(
+				'url' => 'https://wallhop.io/https://example.com/article',
+				'html' => '<article><img src="/image.jpg"><p>Saved article.</p></article>',
+			) ),
+			new \WP_User( 99 ),
+			array()
+		);
+
+		$this->assertFalse( is_wp_error( $result ) );
+		$this->assertSame( 'https://example.com/article', $this->plugin->download_url );
+		$this->assertStringContainsString( 'src="https://wallhop.io/image.jpg"', $this->plugin->download_html );
+		$post = reset( $GLOBALS['wp_test_posts'] );
+		$this->assertSame( 'https://example.com/article', $post->guid );
+	}
+
 	public function test_recapture_refreshes_images_without_replacing_saved_text() {
 		$post = new \WP_Post( (object) array(
 			'ID' => 42,

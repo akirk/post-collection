@@ -917,6 +917,15 @@ class Post_Collection {
 			exit;
 		}
 
+		// Resolve the publisher identity for legacy browser and bookmarklet submissions too.
+		$source_url = $this->get_source_url_from_site_configs( $url, $body );
+		if ( $source_url ) {
+			if ( $body ) {
+				$body = $this->resolve_html_urls( $body, $url );
+			}
+			$url = $source_url;
+		}
+
 		if ( $body ) {
 			if ( isset( $_REQUEST['user'] ) ) {
 				update_user_option( absint( wp_unslash( $_REQUEST['user'] ) ), 'post-collection_last_save', $url . $delimiter . $body );
