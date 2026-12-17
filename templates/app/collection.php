@@ -35,6 +35,7 @@ $search     = isset( $_GET['pc-search'] ) ? sanitize_text_field( wp_unslash( $_G
 $active_tag = isset( $_GET['pc-tag'] ) ? sanitize_title( wp_unslash( $_GET['pc-tag'] ) ) : '';
 $page       = isset( $_GET['pc-page'] ) ? max( 1, absint( wp_unslash( $_GET['pc-page'] ) ) ) : 1;
 $base_url   = $app->get_collection_url( $collection );
+$blummy_url = $app->get_post_collection()->get_blummy_url( $collection );
 
 $page_args = array();
 if ( $view ) {
@@ -61,7 +62,12 @@ if ( '' !== $active_tag ) {
 <body <?php body_class( 'wp-app-body post-collection-app pc-mode-' . $mode . ' pc-view-' . $view . ( $quick_edit ? ' pc-quick-edit' : '' ) ); ?>>
 	<?php wp_app_body_open(); ?>
 	<header class="pc-shell pc-collection-header">
-		<div class="pc-breadcrumb"><a href="<?php echo esc_url( $app->get_home_url() ); ?>"><?php esc_html_e( 'Collections', 'post-collection' ); ?></a></div>
+		<div class="pc-breadcrumb">
+			<a href="<?php echo esc_url( $app->get_home_url() ); ?>"><?php esc_html_e( 'Collections', 'post-collection' ); ?></a>
+			<?php if ( $blummy_url ) : ?>
+				<a class="pc-button pc-button-primary" href="<?php echo esc_url( $blummy_url ); ?>" target="_blank" rel="noopener noreferrer" title="<?php esc_attr_e( 'Save pages to this collection with the Blummy browser extension', 'post-collection' ); ?>"><?php esc_html_e( 'Add to Blummy', 'post-collection' ); ?></a>
+			<?php endif; ?>
+		</div>
 		<div class="pc-collection-title-row">
 			<div>
 				<p class="pc-kicker"><?php echo esc_html( 'bookmarks' === $mode ? __( 'Bookmark collection', 'post-collection' ) : __( 'Post collection', 'post-collection' ) ); ?></p>

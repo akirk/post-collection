@@ -3414,7 +3414,7 @@ class Post_Collection {
 		$collection_id = isset( $_POST['collection_id'] ) ? absint( $_POST['collection_id'] ) : 0;
 		$signature     = isset( $_POST['signature'] ) ? sanitize_text_field( wp_unslash( $_POST['signature'] ) ) : '';
 		if ( ! $collection_id || ! hash_equals( $this->blummy_signature( $collection_id ), $signature ) ) {
-			wp_send_json( array( 'success' => false, 'message' => __( 'Add this collection to Blummy again from its settings.', 'post-collection' ) ), 403 );
+			wp_send_json( array( 'success' => false, 'message' => __( 'Open this collection and choose Add to Blummy again.', 'post-collection' ) ), 403 );
 		}
 
 		$result = $this->save_extension_capture( $_POST ); // The importer unslashes each field.

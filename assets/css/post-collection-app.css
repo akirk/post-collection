@@ -111,6 +111,11 @@ body.pc-new-collection-page .pc-detail-header {
 	font-size: 0.92rem;
 }
 
+.pc-collection-header .pc-breadcrumb {
+	justify-content: space-between;
+	flex-wrap: wrap;
+}
+
 .pc-collection-title-row {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
