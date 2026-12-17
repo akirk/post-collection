@@ -107,6 +107,7 @@ class Post_Collection_App {
 		add_action( 'wp_ajax_post_collection_toggle_read_status', array( $this, 'wp_ajax_toggle_read_status' ) );
 		add_action( 'wp_ajax_post_collection_bulk_read_status', array( $this, 'wp_ajax_bulk_read_status' ) );
 		add_action( 'wp_ajax_post_collection_bulk_move', array( $this, 'wp_ajax_bulk_move' ) );
+		add_action( 'wp_ajax_post_collection_trash_posts', array( $this, 'wp_ajax_trash_posts' ) );
 		add_filter( 'private_title_format', array( $this, 'filter_private_title_format' ), 10, 2 );
 		add_action( 'template_redirect', array( $this, 'fire_app_request' ), 1 );
 		add_action( 'wp_app_before_render', array( $this, 'add_collection_menu_items' ) );
@@ -1637,6 +1638,7 @@ class Post_Collection_App {
 			<div class="pc-selection-actions">
 				<?php $this->render_bulk_status_actions(); ?>
 				<?php $this->render_bulk_move_action( $collection ); ?>
+				<?php $this->render_trash_action(); ?>
 				<?php
 				/**
 				 * Fires in the selection bar, once per app list that offers a selection.
@@ -1653,6 +1655,60 @@ class Post_Collection_App {
 			<button type="button" class="pc-selection-link" data-pc-selection-clear><?php esc_html_e( 'Clear', 'post-collection' ); ?></button>
 		</div>
 		<?php
+	}
+
+
+	/**
+	 * Render a trash action for one article or the current selection.
+	 *
+	 * @param \WP_Post|null $post Article on the detail page.
+	 */
+	public function render_trash_action( $post = null ) {
+		if ( ! $this->can_manage_collections() || ( $post && ! current_user_can( 'delete_post', $post->ID ) ) ) {
+			return;
+		}
+		$collection = $post ? $this->get_post_collection_term( $post ) : null;
+		?>
+		<button type="button" class="<?php echo $post ? 'pc-button' : 'pc-item-action'; ?>" data-pc-trash
+			data-post-id="<?php echo $post ? esc_attr( $post->ID ) : ''; ?>"
+			data-redirect="<?php echo esc_url( $collection ? $this->get_collection_url( $collection ) : '' ); ?>"
+			data-confirm="<?php esc_attr_e( 'Move the selected posts to Trash?', 'post-collection' ); ?>"
+			data-ajax-action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
+			data-nonce="<?php echo esc_attr( wp_create_nonce( 'post-collection-trash-posts' ) ); ?>"
+		><?php esc_html_e( 'Move to Trash', 'post-collection' ); ?></button>
+		<?php if ( $post ) : ?>
+			<span data-pc-trash-status role="status"></span>
+		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Trash collected articles, checking permissions for each requested post.
+	 */
+	public function wp_ajax_trash_posts() {
+		if ( ! $this->can_manage_collections() ) {
+			wp_send_json_error( array( 'message' => __( 'Sorry, you are not allowed to delete posts.', 'post-collection' ) ), 403 );
+		}
+		check_ajax_referer( 'post-collection-trash-posts', '_wpnonce' );
+		// With Trash disabled WordPress would permanently delete the articles.
+		if ( ! defined( 'EMPTY_TRASH_DAYS' ) || ! EMPTY_TRASH_DAYS ) {
+			wp_send_json_error( array( 'message' => __( 'WordPress Trash is disabled. Enable it before moving posts to Trash.', 'post-collection' ) ), 400 );
+		}
+		$post_ids = isset( $_POST['post_ids'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['post_ids'] ) ) : array();
+		$trashed = array();
+		foreach ( array_unique( array_filter( $post_ids ) ) as $post_id ) {
+			$post = get_post( $post_id );
+			if ( ! $post || Post_Collection::CPT !== $post->post_type || 'trash' === $post->post_status || ! current_user_can( 'delete_post', $post_id ) ) {
+				continue;
+			}
+			if ( wp_trash_post( $post_id ) ) {
+				$trashed[] = $post_id;
+			}
+		}
+		if ( empty( $trashed ) ) {
+			wp_send_json_error( array( 'message' => __( 'No posts could be moved to Trash.', 'post-collection' ) ), 400 );
+		}
+		wp_send_json_success( array( 'trashed_ids' => $trashed ) );
 	}
 
 

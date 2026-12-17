@@ -879,6 +879,43 @@
 		}
 	}
 
+	function trashPosts( button ) {
+		var ids = button.dataset.postId ? [ button.dataset.postId ] : getSelectedItems().map( function ( item ) { return item.id; } );
+		if ( button.disabled || ! ids.length || ! window.confirm( button.dataset.confirm ) ) {
+			return;
+		}
+		var status = document.querySelector( '[data-pc-trash-status]' );
+		function showStatus( message ) {
+			if ( status ) {
+				status.textContent = message;
+			} else {
+				setSelectionStatus( message );
+			}
+		}
+		var data = new FormData();
+		data.append( 'action', 'post_collection_trash_posts' );
+		data.append( '_wpnonce', button.dataset.nonce );
+		ids.forEach( function ( id ) { data.append( 'post_ids[]', id ); } );
+		button.disabled = true;
+		showStatus( 'Moving to Trash...' );
+		fetch( button.dataset.ajaxAction, {
+			method: 'POST', credentials: 'same-origin', body: data,
+		} ).then( function ( response ) { return response.json(); } ).then( function ( result ) {
+			if ( ! result || ! result.success ) {
+				throw new Error( result && result.data && result.data.message ? result.data.message : 'Could not move posts to Trash.' );
+			}
+			if ( result.data.trashed_ids.length !== ids.length ) {
+				showStatus( result.data.trashed_ids.length + ' posts moved to Trash. Some posts could not be moved. Reload to refresh the list.' );
+				return;
+			}
+			if ( button.dataset.redirect ) {
+				window.location.assign( button.dataset.redirect );
+			} else {
+				window.location.reload();
+			}
+		} ).catch( function ( error ) { showStatus( error.message ); } ).finally( function () { button.disabled = false; } );
+	}
+
 	function applyBulkMove( button ) {
 		var picker = button.parentNode.querySelector( '[data-pc-move-destination]' );
 		var items = getSelectedItems();
@@ -1070,6 +1107,13 @@
 		if ( loadMoreReview ) {
 			event.preventDefault();
 			loadMoreReviewArticles( loadMoreReview );
+			return;
+		}
+
+		var trash = closest( event.target, '[data-pc-trash]' );
+		if ( trash ) {
+			event.preventDefault();
+			trashPosts( trash );
 			return;
 		}
 
