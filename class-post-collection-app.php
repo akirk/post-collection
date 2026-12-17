@@ -1672,7 +1672,7 @@ class Post_Collection_App {
 		<button type="button" class="<?php echo $post ? 'pc-button' : 'pc-item-action'; ?>" data-pc-trash
 			data-post-id="<?php echo $post ? esc_attr( $post->ID ) : ''; ?>"
 			data-redirect="<?php echo esc_url( $collection ? $this->get_collection_url( $collection ) : '' ); ?>"
-			data-confirm="<?php esc_attr_e( 'Move the selected posts to Trash?', 'post-collection' ); ?>"
+			data-confirm="<?php echo esc_attr( __( 'Move the selected posts to Trash?', 'post-collection' ) ); ?>"
 			data-ajax-action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
 			data-nonce="<?php echo esc_attr( wp_create_nonce( 'post-collection-trash-posts' ) ); ?>"
 		><?php esc_html_e( 'Move to Trash', 'post-collection' ); ?></button>
