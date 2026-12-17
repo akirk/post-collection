@@ -917,6 +917,15 @@ class Post_Collection {
 			exit;
 		}
 
+		$submitted_title = $shared_title;
+		if ( ! $submitted_title && isset( $_REQUEST['title'] ) ) {
+			$submitted_title = sanitize_text_field( wp_unslash( $_REQUEST['title'] ) );
+		}
+		$wallhop = new SiteConfig\Wallhop();
+		if ( $wallhop->is_url_supported( $url ) ) {
+			list( $body, $submitted_title ) = $wallhop->prepare_capture( $body, $submitted_title );
+		}
+
 		// Resolve the publisher identity for legacy browser and bookmarklet submissions too.
 		$source_url = $this->get_source_url_from_site_configs( $url, $body );
 		if ( $source_url ) {
@@ -938,10 +947,8 @@ class Post_Collection {
 
 		if ( $collection ) {
 			$args = array();
-			if ( $shared_title ) {
-				$args['title'] = $shared_title;
-			} elseif ( isset( $_REQUEST['title'] ) ) {
-				$args['title'] = sanitize_text_field( wp_unslash( $_REQUEST['title'] ) );
+			if ( $submitted_title ) {
+				$args['title'] = $submitted_title;
 			}
 
 			if ( isset( $_POST['post_collection_action'] ) && 'manual-save' === sanitize_key( wp_unslash( $_POST['post_collection_action'] ) ) ) {
@@ -2161,11 +2168,20 @@ class Post_Collection {
 			);
 		}
 
+		$title = '';
+		if ( isset( $params['title'] ) ) {
+			$title = wp_strip_all_tags( trim( sanitize_text_field( wp_unslash( $params['title'] ) ) ) );
+		}
+
 		$archive_html = null;
 		$archive_url  = '';
 		$html = $params['html'] ?? $params['body'] ?? null;
 		if ( null !== $html ) {
 			$html = (string) wp_unslash( $html );
+			$wallhop = new SiteConfig\Wallhop();
+			if ( $wallhop->is_url_supported( $url ) ) {
+				list( $html, $title ) = $wallhop->prepare_capture( $html, $title );
+			}
 			if ( ( new SiteConfig\Archive_Is() )->is_url_supported( $url ) ) {
 				$archive_html = $html;
 				$archive_url  = $url;
@@ -2176,11 +2192,6 @@ class Post_Collection {
 				$html = $this->resolve_html_urls( $html, $url );
 				$url = $source_url;
 			}
-		}
-
-		$title = '';
-		if ( isset( $params['title'] ) ) {
-			$title = wp_strip_all_tags( trim( sanitize_text_field( wp_unslash( $params['title'] ) ) ) );
 		}
 
 		$tags = $this->parse_extension_action_tags( $params['tags'] ?? null );

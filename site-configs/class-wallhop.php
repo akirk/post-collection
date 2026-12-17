@@ -17,6 +17,39 @@ class Wallhop extends SiteConfig {
 		return new \WP_Error( 'wallhop-download-not-supported', __( 'WallHop URLs are handled by the default downloader.', 'post-collection' ) );
 	}
 
+	/** Remove WallHop branding without changing a title the user has edited. */
+	public function prepare_capture( $content, $title = '' ) {
+		if ( ! is_string( $content ) || '' === $content ) {
+			return array( $content, $title );
+		}
+
+		if ( preg_match( '#<title\b[^>]*>(.*?)</title\s*>#is', $content, $match ) ) {
+			$page_title = wp_strip_all_tags( trim( sanitize_text_field( html_entity_decode( $match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ) );
+			if ( $title === $page_title ) {
+				$title = $this->remove_title_prefix( $title );
+			}
+		}
+
+		$content = preg_replace( '#(<title\b[^>]*>)\s*WallHop \|\s*#i', '$1', $content );
+		$processor = new \WP_HTML_Tag_Processor( $content );
+		while ( $processor->next_tag( 'META' ) ) {
+			$property = strtolower( (string) $processor->get_attribute( 'property' ) );
+			$name = strtolower( (string) $processor->get_attribute( 'name' ) );
+			if ( 'og:title' === $property || 'twitter:title' === $name || 'twitter:title' === $property ) {
+				$value = $processor->get_attribute( 'content' );
+				if ( is_string( $value ) ) {
+					$processor->set_attribute( 'content', $this->remove_title_prefix( $value ) );
+				}
+			}
+		}
+
+		return array( $processor->get_updated_html(), $title );
+	}
+
+	private function remove_title_prefix( $title ) {
+		return preg_replace( '/^WallHop \|\s*/i', '', $title );
+	}
+
 	public function get_source_url( $url, $content = null ) {
 		if ( ! $this->is_url_supported( $url ) || ! preg_match( '#^https?://[^/]+/(https?://.+)$#i', $url, $matches ) ) {
 			return '';
