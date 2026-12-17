@@ -228,16 +228,18 @@ class Test_Browser_Extension_Action extends TestCase {
 		$this->assertStringContainsString( 'src="https://archive.is/MT8fM/other.webp"', $this->plugin->download_html );
 	}
 
-	public function test_wallhop_save_uses_publisher_identity_and_preserves_asset_base() {
+	/** @dataProvider wallhop_titles */
+	public function test_wallhop_save_uses_publisher_identity_and_preserves_asset_base( $submitted_title, $expected_title ) {
 		$this->plugin->register_site_config( new \PostCollection\SiteConfig\Wallhop() );
 		$collection = $this->create_collection_term( 3, 'wallhop', 'WallHop' );
-		$this->plugin->download_item = new ExtractedPage( 'https://example.com/article', 'Article', '<p>Saved article.</p>' );
+		$this->plugin->download_item = new ExtractedPage( 'https://example.com/article', 'An olive harvest in England', '<p>Saved article.</p>' );
 
 		$result = $this->plugin->friends_browser_extension_action_save(
 			null,
 			$this->create_request( $collection->term_id, array(
 				'url' => 'https://wallhop.io/https://example.com/article',
-				'html' => '<article><img src="/image.jpg"><p>Saved article.</p></article>',
+				'html' => '<html><head><title>WallHop | An olive harvest in England</title><meta property="og:title" content="WallHop | An olive harvest in England"><meta name="twitter:title" content="WallHop | An olive harvest in England"></head><body><article><img src="/image.jpg"><p>Saved article.</p></article></body></html>',
+				'title' => $submitted_title,
 			) ),
 			new \WP_User( 99 ),
 			array()
@@ -248,6 +250,18 @@ class Test_Browser_Extension_Action extends TestCase {
 		$this->assertStringContainsString( 'src="https://wallhop.io/image.jpg"', $this->plugin->download_html );
 		$post = reset( $GLOBALS['wp_test_posts'] );
 		$this->assertSame( 'https://example.com/article', $post->guid );
+		$this->assertSame( $expected_title, $post->post_title );
+		$this->assertStringContainsString( '<title>An olive harvest in England</title>', $this->plugin->download_html );
+		$this->assertStringNotContainsString( 'WallHop | ', $this->plugin->download_html );
+	}
+
+	public function wallhop_titles() {
+		return array(
+			'page title' => array( 'WallHop | An olive harvest in England', 'An olive harvest in England' ),
+			'edited title' => array( 'My olive harvest notes', 'My olive harvest notes' ),
+			'edited title retaining prefix' => array( 'WallHop | My olive harvest notes', 'WallHop | My olive harvest notes' ),
+			'no title override' => array( '', 'An olive harvest in England' ),
+		);
 	}
 
 	public function test_recapture_refreshes_images_without_replacing_saved_text() {

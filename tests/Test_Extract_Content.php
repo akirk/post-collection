@@ -4,6 +4,7 @@ use PHPUnit\Framework\TestCase;
 use PostCollection\Post_Collection;
 
 require_once __DIR__ . '/../class-post-collection.php';
+require_once __DIR__ . '/../site-configs/class-wallhop.php';
 
 class Post_Collection_Extract_Content_Test_Plugin extends Post_Collection {
 	public function __construct() {}
@@ -27,6 +28,21 @@ class Test_Extract_Content extends TestCase {
 		$this->assertStringContainsString( 'There is a lot of talk right now', wp_strip_all_tags( $item->content ) );
 		$this->assertStringContainsString( 'Turn-based loops', wp_strip_all_tags( $item->content ) );
 		$this->assertStringNotContainsString( 'tooltip script content', wp_strip_all_tags( $item->content ) );
+	}
+
+	public function test_wallhop_title_cleanup_reaches_the_extracted_article() {
+		$plugin = new Post_Collection_Extract_Content_Test_Plugin();
+		$html = '<html><head><title>WallHop | An olive harvest &amp; other stories</title>'
+			. '<meta property="og:title" content="WallHop | An olive harvest &amp; other stories"></head><body><article><p>'
+			. str_repeat( 'Olive trees in England produced an unexpected harvest this autumn. ', 15 )
+			. '</p></article></body></html>';
+		list( $html, $title ) = ( new \PostCollection\SiteConfig\Wallhop() )->prepare_capture( $html, 'WallHop | An olive harvest & other stories' );
+
+		$item = $plugin->extract_content( $html, 'https://example.com/article' );
+
+		$this->assertFalse( is_wp_error( $item ) );
+		$this->assertSame( 'An olive harvest &amp; other stories', $item->title );
+		$this->assertSame( 'An olive harvest & other stories', $title );
 	}
 
 	public function test_download_falls_back_to_jina_for_cloudflare_challenge() {
