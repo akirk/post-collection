@@ -299,6 +299,8 @@ class Post_Collection {
 		add_action( 'wp_ajax_post-collection-download-images', array( $this, 'wp_ajax_download_images' ) );
 		add_action( 'wp_ajax_post-collection-re-extract', array( $this, 'wp_ajax_re_extract' ) );
 		add_filter( 'friends_search_autocomplete', array( $this, 'friends_search_autocomplete' ), 20, 2 );
+		add_action( 'wp_ajax_post_collection_blummy_save', array( $this, 'ajax_blummy_save' ) );
+		add_action( 'wp_ajax_nopriv_post_collection_blummy_save', array( $this, 'ajax_blummy_save' ) );
 		add_filter( 'friends_browser_extension_actions', array( $this, 'friends_browser_extension_actions' ), 10, 3 );
 		add_filter( 'friends_browser_extension_action_post_collection_save', array( $this, 'friends_browser_extension_action_save' ), 10, 4 );
 	}
@@ -312,6 +314,18 @@ class Post_Collection {
 	 */
 	public function register_custom_post_type() {
 		$this->register_collection_taxonomy();
+
+		// Keep collection tags private and compatible with Friends when running standalone.
+		if ( ! $this->friends && ! taxonomy_exists( $this->get_tag_taxonomy() ) ) {
+			register_taxonomy(
+				$this->get_tag_taxonomy(),
+				self::CPT,
+				array(
+					'public'  => false,
+					'rewrite' => false,
+				)
+			);
+		}
 
 		$labels = array(
 			'name'               => __( 'Collected Posts', 'post-collection' ),
@@ -2098,6 +2112,11 @@ class Post_Collection {
 			return $response;
 		}
 
+		return $this->save_extension_capture( $request->get_params() );
+	}
+
+	/** Import the page captured by Friends or Blummy. */
+	private function save_extension_capture( array $params ) {
 		if ( ! current_user_can( $this->get_required_role() ) ) {
 			return new \WP_Error(
 				'forbidden',
@@ -2106,7 +2125,7 @@ class Post_Collection {
 			);
 		}
 
-		$collection_id = absint( $request->get_param( 'collection_id' ) );
+		$collection_id = absint( $params['collection_id'] ?? 0 );
 		$collection    = get_term( $collection_id, self::COLLECTION_TAXONOMY );
 		if ( ! $collection || is_wp_error( $collection ) ) {
 			return new \WP_Error(
@@ -2124,7 +2143,7 @@ class Post_Collection {
 			);
 		}
 
-		$url = esc_url_raw( trim( (string) wp_unslash( $request->get_param( 'url' ) ) ) );
+		$url = esc_url_raw( trim( (string) wp_unslash( ( $params['url'] ?? '' ) ) ) );
 		if ( ! $this->check_url( $url ) ) {
 			return new \WP_Error(
 				'invalid-url',
@@ -2135,10 +2154,7 @@ class Post_Collection {
 
 		$archive_html = null;
 		$archive_url  = '';
-		$html = $request->get_param( 'html' );
-		if ( null === $html ) {
-			$html = $request->get_param( 'body' );
-		}
+		$html = $params['html'] ?? $params['body'] ?? null;
 		if ( null !== $html ) {
 			$html = (string) wp_unslash( $html );
 			if ( ( new SiteConfig\Archive_Is() )->is_url_supported( $url ) ) {
@@ -2154,11 +2170,11 @@ class Post_Collection {
 		}
 
 		$title = '';
-		if ( null !== $request->get_param( 'title' ) ) {
-			$title = wp_strip_all_tags( trim( sanitize_text_field( wp_unslash( $request->get_param( 'title' ) ) ) ) );
+		if ( isset( $params['title'] ) ) {
+			$title = wp_strip_all_tags( trim( sanitize_text_field( wp_unslash( $params['title'] ) ) ) );
 		}
 
-		$tags = $this->parse_extension_action_tags( $request->get_param( 'tags' ) );
+		$tags = $this->parse_extension_action_tags( $params['tags'] ?? null );
 
 		$post_id = $this->save_url_to_collection_term(
 			$url,
@@ -3308,42 +3324,13 @@ class Post_Collection {
 			}
 
 			if ( $use_inline ) {
-				$actions[] = array(
-					'id'               => 'save-to-post-collection-' . $collection->term_id,
-					'name'             => sprintf(
-						// translators: %s is the name of a post collection.
-						__( 'Save to %s', 'post-collection' ),
-						$collection->name
-					),
-					'category'         => __( 'Save', 'post-collection' ),
-					'url'              => rest_url( 'friends/v1/extension/action' ),
-					'method'           => 'POST',
-					'run'              => 'inline',
-					'submit_label'     => __( 'Save', 'post-collection' ),
-					'progress_message' => __( 'Saving...', 'post-collection' ),
-					'success_message'  => __( 'Saved.', 'post-collection' ),
-					'fields'           => array(
-						'action'        => 'post_collection_save',
-						'key'           => $browser_key,
-						'collection_id' => (string) $collection->term_id,
-						'url'           => '{current_url}',
-						'html'          => '{page_html}',
-					),
-					'inputs'           => array(
-						array(
-							'name'     => 'title',
-							'label'    => __( 'Title', 'post-collection' ),
-							'type'     => 'text',
-							'default'  => '{page_title}',
-							'required' => true,
-						),
-						array(
-							'name'        => 'tags',
-							'label'       => __( 'Tags', 'post-collection' ),
-							'type'        => 'tags',
-							'placeholder' => __( 'tag-one, tag-two', 'post-collection' ),
-						),
-					),
+				$actions[] = $this->get_inline_save_action(
+					$collection,
+					rest_url( 'friends/v1/extension/action' ),
+					array(
+						'action' => 'post_collection_save',
+						'key'    => $browser_key,
+					)
 				);
 				continue;
 			}
@@ -3352,6 +3339,91 @@ class Post_Collection {
 		}
 
 		return $actions;
+	}
+
+	/** Share the editable title, tags, and capture fields between browser extensions. */
+	private function get_inline_save_action( $collection, $endpoint, $auth ) {
+		return array(
+			'id'               => 'save-to-post-collection-' . $collection->term_id,
+			'name'             => sprintf(
+				// translators: %s is the name of a post collection.
+				__( 'Save to %s', 'post-collection' ),
+				$collection->name
+			),
+			'category'         => __( 'Save', 'post-collection' ),
+			'url'              => $endpoint,
+			'method'           => 'POST',
+			'run'              => 'inline',
+			'submit_label'     => __( 'Save', 'post-collection' ),
+			'progress_message' => __( 'Saving...', 'post-collection' ),
+			'success_message'  => __( 'Saved.', 'post-collection' ),
+			'fields'           => $auth + array(
+				'collection_id' => (string) $collection->term_id,
+				'url'           => '{current_url}',
+				'html'          => '{page_html}',
+			),
+			'inputs'           => array(
+				array(
+					'name'     => 'title',
+					'label'    => __( 'Title', 'post-collection' ),
+					'type'     => 'text',
+					'default'  => '{page_title}',
+					'required' => true,
+				),
+				array(
+					'name'        => 'tags',
+					'label'       => __( 'Tags', 'post-collection' ),
+					'type'        => 'tags',
+					'placeholder' => __( 'tag-one, tag-two', 'post-collection' ),
+				),
+			),
+		);
+	}
+
+	/**
+	 * Bind the saved configuration to this site, user and collection. This is a
+	 * persistent CSRF check, not a login credential. WordPress authenticates each save.
+	 */
+	private function blummy_signature( $collection_id ) {
+		return wp_hash( 'post_collection_blummy_save:' . get_current_blog_id() . ':' . get_current_user_id() . ':' . $collection_id, 'nonce' );
+	}
+
+	/** Build the private Add to Blummy link for a collection manager. */
+	public function get_blummy_url( $collection ) {
+		if ( ! current_user_can( $this->get_required_role() ) || get_term_meta( $collection->term_id, 'friends_post_collection_inactive', true ) ) {
+			return '';
+		}
+
+		$action = $this->get_inline_save_action(
+			$collection,
+			admin_url( 'admin-ajax.php' ),
+			array(
+				'action'    => 'post_collection_blummy_save',
+				'signature' => $this->blummy_signature( $collection->term_id ),
+			)
+		);
+		return 'https://blummy.com/#add=' . rawurlencode( wp_json_encode( $action ) );
+	}
+
+	/** Handle a credentialed form POST from Blummy using the existing collection importer. */
+	public function ajax_blummy_save() {
+		if ( ! is_user_logged_in() ) {
+			wp_send_json( array( 'success' => false, 'message' => __( 'Sign in to your WordPress site and try again.', 'post-collection' ) ), 401 );
+		}
+
+		$collection_id = isset( $_POST['collection_id'] ) ? absint( $_POST['collection_id'] ) : 0;
+		$signature     = isset( $_POST['signature'] ) ? sanitize_text_field( wp_unslash( $_POST['signature'] ) ) : '';
+		if ( ! $collection_id || ! hash_equals( $this->blummy_signature( $collection_id ), $signature ) ) {
+			wp_send_json( array( 'success' => false, 'message' => __( 'Add this collection to Blummy again from its settings.', 'post-collection' ) ), 403 );
+		}
+
+		$result = $this->save_extension_capture( $_POST ); // The importer unslashes each field.
+		if ( is_wp_error( $result ) ) {
+			wp_send_json( array( 'success' => false, 'message' => $result->get_error_message() ), $result->get_error_data()['status'] ?? 400 );
+		}
+		// Open the saved article in the app instead of the WordPress editor.
+		unset( $result['edit_url'] );
+		wp_send_json( $result );
 	}
 
 	/**

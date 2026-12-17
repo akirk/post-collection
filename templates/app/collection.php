@@ -196,6 +196,7 @@ if ( '' !== $active_tag ) {
 							?>
 						</div>
 						<div id="pc-empty-extension-panel-<?php echo esc_attr( $collection->term_id ); ?>" class="pc-save-tab-panel" role="tabpanel" aria-labelledby="pc-empty-extension-tab-<?php echo esc_attr( $collection->term_id ); ?>" data-pc-tab-panel="extension" hidden>
+							<?php include __DIR__ . '/blummy.php'; ?>
 							<p><?php esc_html_e( 'The Friends browser extension can add a save action for this collection and send the current page content for better article extraction.', 'post-collection' ); ?></p>
 						</div>
 					</div>

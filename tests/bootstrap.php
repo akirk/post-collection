@@ -158,6 +158,22 @@ namespace {
 		}
 	}
 
+	function get_current_blog_id() {
+		return 1;
+	}
+
+	function wp_hash( $data, $scheme = 'auth' ) {
+		return hash_hmac( 'sha256', $data, $scheme );
+	}
+
+	function wp_json_encode( $data ) {
+		return json_encode( $data );
+	}
+
+	function wp_send_json( $data, $status_code = null ) {
+		throw new WP_Test_Json_Response( $data );
+	}
+
 	function wp_send_json_success( $data = null, $status_code = null ) {
 		throw new WP_Test_Json_Response(
 			array(
@@ -469,6 +485,10 @@ namespace {
 
 		public function set_body_params( $params ) {
 			$this->params = (array) $params;
+		}
+
+		public function get_params() {
+			return $this->params;
 		}
 
 		public function get_param( $param ) {

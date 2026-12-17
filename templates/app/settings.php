@@ -116,6 +116,7 @@ $reassign_collections   = array_filter(
 					?>
 				</div>
 				<div id="pc-settings-extension-panel-<?php echo esc_attr( $collection->term_id ); ?>" class="pc-save-tab-panel" role="tabpanel" aria-labelledby="pc-settings-extension-tab-<?php echo esc_attr( $collection->term_id ); ?>" data-pc-tab-panel="extension" hidden>
+					<?php include __DIR__ . '/blummy.php'; ?>
 					<p><?php esc_html_e( 'The Friends browser extension can add save actions for your collections and send the current page content for better article extraction.', 'post-collection' ); ?></p>
 				</div>
 				<div id="pc-settings-urlforwarder-panel-<?php echo esc_attr( $collection->term_id ); ?>" class="pc-save-tab-panel" role="tabpanel" aria-labelledby="pc-settings-urlforwarder-tab-<?php echo esc_attr( $collection->term_id ); ?>" data-pc-tab-panel="urlforwarder" hidden>
