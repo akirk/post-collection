@@ -48,6 +48,29 @@ class Test_Browser_Extension_Action extends TestCase {
 		$this->plugin->register_site_config( new Archive_Is() );
 	}
 
+	public function test_my_wordpress_actions_launch_the_persistent_root_with_the_collection() {
+		$previous_options = $GLOBALS['wp_test_options'] ?? array();
+		try {
+			$GLOBALS['wp_test_options']['home'] = 'https://my.wordpress.net/scope:temporary-session';
+			$collection = $this->create_collection_term( 93, 'reading', 'Reading' );
+			$link = $this->plugin->get_blummy_url( $collection );
+			$action = json_decode( rawurldecode( explode( '#add=', $link )[1] ), true );
+			$this->assertSame( array(
+				'id'       => 'save-to-post-collection-93',
+				'name'     => 'Save to Reading',
+				'category' => 'Save',
+				'url'      => 'https://my.wordpress.net/?myapps-i=post-collection&collection=93&collect-post={current_url}',
+				'method'   => 'GET',
+			), $action );
+			$this->assertSame(
+				'void(window.open("https:\/\/my.wordpress.net\/?myapps-i=post-collection&collection=93&collect-post=" + encodeURIComponent(location.href), "_blank", "noopener"))',
+				rawurldecode( substr( $this->plugin->get_bookmarklet_href( 'collection', 93 ), strlen( 'javascript:' ) ) )
+			);
+		} finally {
+			$GLOBALS['wp_test_options'] = $previous_options;
+		}
+	}
+
 	public function test_blummy_saves_an_edited_capture_only_for_the_configured_user_and_collection() {
 		$collection = $this->create_collection_term( 93, 'reading', 'Reading' );
 		$this->create_collection_term( 94, 'other', 'Other' );

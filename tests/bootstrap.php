@@ -1075,7 +1075,7 @@ namespace {
 	}
 
 	function home_url( $path = '', $scheme = null ) {
-		return 'https://example.com' . $path;
+		return get_option( 'home', 'https://example.com' ) . $path;
 	}
 
 	function add_query_arg( ...$args ) {
