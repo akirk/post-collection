@@ -2046,3 +2046,54 @@ would be left dangling at the end of a line. The label does the grouping. */
 .pc-selection-actions .pc-selection-group:not(:last-child) {
 	padding-right: 6px;
 }
+
+.pc-blummy-explanation {
+	position: relative;
+	max-width: 32rem;
+	width: calc(100% - 3rem);
+	padding: 1.5rem;
+	border: 1px solid var(--pc-color-border);
+	border-radius: 6px;
+	background: var(--pc-color-surface);
+	color: var(--pc-color-text);
+}
+
+.pc-blummy-explanation::backdrop {
+	background: rgb(0 0 0 / 55%);
+}
+
+.pc-blummy-explanation h2 {
+	margin-block-start: 0;
+	padding-inline-end: 2rem;
+}
+
+.pc-blummy-explanation .pc-dialog-close-form {
+	position: absolute;
+	top: 0.5rem;
+	right: 0.5rem;
+	margin: 0;
+}
+
+.pc-dialog-close {
+	display: grid;
+	place-items: center;
+	width: 2.75rem;
+	height: 2.75rem;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: inherit;
+	font-size: 1.75rem;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.pc-dialog-close:hover {
+	background: var(--pc-color-surface-alt);
+}
+
+.pc-dialog-close:focus-visible {
+	outline: 2px solid var(--pc-color-focus);
+	outline-offset: 2px;
+}

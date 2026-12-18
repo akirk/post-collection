@@ -61,11 +61,30 @@ if ( '' !== $active_tag ) {
 </head>
 <body <?php body_class( 'wp-app-body post-collection-app pc-mode-' . $mode . ' pc-view-' . $view . ( $quick_edit ? ' pc-quick-edit' : '' ) ); ?>>
 	<?php wp_app_body_open(); ?>
+	<?php if ( $blummy_url ) : ?>
+		<dialog id="pc-blummy-explanation" class="pc-blummy-explanation" aria-labelledby="pc-blummy-explanation-title">
+			<form method="dialog" class="pc-dialog-close-form"><button type="submit" class="pc-dialog-close" aria-label="<?php esc_attr_e( 'Close', 'post-collection' ); ?>"><span aria-hidden="true">&times;</span></button></form>
+			<h2 id="pc-blummy-explanation-title"><?php esc_html_e( 'Save pages from the web', 'post-collection' ); ?></h2>
+			<?php include __DIR__ . '/blummy.php'; ?>
+			<h3><?php esc_html_e( 'Or use a bookmarklet', 'post-collection' ); ?></h3>
+			<p><?php esc_html_e( 'Drag this bookmarklet to your bookmarks bar, then click it when you are on a post you want to collect. No browser extension is needed.', 'post-collection' ); ?></p>
+			<?php
+			$app->get_post_collection()->render_bookmarklet_link(
+				$app->get_collection_bookmarklet_href( $collection ),
+				sprintf(
+					/* translators: %s: collection name. */
+					__( 'Save to %s', 'post-collection' ),
+					$collection->name
+				)
+			);
+			?>
+		</dialog>
+	<?php endif; ?>
 	<header class="pc-shell pc-collection-header">
 		<div class="pc-breadcrumb">
 			<a href="<?php echo esc_url( $app->get_home_url() ); ?>"><?php esc_html_e( 'Collections', 'post-collection' ); ?></a>
 			<?php if ( $blummy_url ) : ?>
-				<a class="pc-button pc-button-primary" href="<?php echo esc_url( $blummy_url ); ?>" target="_blank" rel="noopener noreferrer" title="<?php esc_attr_e( 'Save pages to this collection with the Blummy browser extension', 'post-collection' ); ?>"><?php esc_html_e( 'Add to Blummy', 'post-collection' ); ?></a>
+				<button type="button" class="pc-button pc-button-primary" aria-haspopup="dialog" aria-controls="pc-blummy-explanation" data-pc-blummy-explanation><?php esc_html_e( 'Save pages from the web', 'post-collection' ); ?></button>
 			<?php endif; ?>
 		</div>
 		<div class="pc-collection-title-row">
