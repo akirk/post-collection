@@ -28,7 +28,11 @@ if ( $post_collection_blummy_url ) :
 			printf(
 				/* translators: %s: collection save action name. */
 				esc_html__( 'Use the button below to add the action to blummy. Then, when you are on a post you want to collect, choose “%s” in blummy. Stay signed in to WordPress in the same browser.', 'post-collection' ),
-				esc_html( sprintf( __( 'Save to %s', 'post-collection' ), $collection->name ) )
+				esc_html( sprintf(
+					/* translators: %s: collection name. */
+					__( 'Save to %s', 'post-collection' ),
+					$collection->name
+				) )
 			);
 		?></p>
 		<?php if ( $post_collection_my_wordpress ) : ?>
