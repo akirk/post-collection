@@ -790,6 +790,11 @@ class Post_Collection {
 	 * @return string Bookmarklet href.
 	 */
 	public function get_bookmarklet_href( $target_arg, $target_id ) {
+		if ( $this->is_my_wordpress_net() ) {
+			$target_url = $this->get_my_wordpress_handoff_url( $target_arg, $target_id );
+			return 'javascript:' . rawurlencode( 'void(window.open(' . wp_json_encode( $target_url . '&collect-post=' ) . ' + encodeURIComponent(location.href), "_blank", "noopener"))' );
+		}
+
 		$target_url = home_url( '/?' . rawurlencode( $target_arg ) . '=' . rawurlencode( (string) $target_id ) );
 		$js = str_replace(
 			"window.document.getElementById( 'post-collection-script' ).getAttribute( 'data-post-url' )",
@@ -798,6 +803,22 @@ class Post_Collection {
 		);
 
 		return 'javascript:' . rawurlencode( trim( $js, ';' ) );
+	}
+
+	/** Whether saved browser actions need the persistent Playground root URL. */
+	public function is_my_wordpress_net() {
+		return 'my.wordpress.net' === strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+	}
+
+	/** Build a stable launch URL; My Apps forwards the collection to the app. */
+	private function get_my_wordpress_handoff_url( $target_arg, $target_id ) {
+		return add_query_arg(
+			array(
+				'myapps-i'  => 'post-collection',
+				$target_arg => (string) $target_id,
+			),
+			'https://my.wordpress.net/'
+		);
 	}
 
 	/**
@@ -857,6 +878,11 @@ class Post_Collection {
 	}
 
 	public function save_url_endpoint() {
+		// Let My Apps launch the app before processing its forwarded save parameters.
+		if ( isset( $_GET['myapps-i'] ) ) {
+			return;
+		}
+
 		$delimiter = '===BODY===';
 		$url = false;
 		$body = false;
@@ -3412,6 +3438,18 @@ class Post_Collection {
 	public function get_blummy_url( $collection ) {
 		if ( ! current_user_can( $this->get_required_role() ) || get_term_meta( $collection->term_id, 'friends_post_collection_inactive', true ) ) {
 			return '';
+		}
+
+		if ( $this->is_my_wordpress_net() ) {
+			$action = array(
+				'id'       => 'save-to-post-collection-' . $collection->term_id,
+				/* translators: %s: collection name. */
+				'name'     => sprintf( __( 'Save to %s', 'post-collection' ), $collection->name ),
+				'category' => __( 'Save', 'post-collection' ),
+				'url'      => $this->get_my_wordpress_handoff_url( 'collection', $collection->term_id ) . '&collect-post={current_url}',
+				'method'   => 'GET',
+			);
+			return 'https://blummy.com/#add=' . rawurlencode( wp_json_encode( $action ) );
 		}
 
 		$action = $this->get_inline_save_action(

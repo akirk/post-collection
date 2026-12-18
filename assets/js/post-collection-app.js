@@ -1,4 +1,20 @@
 ( function () {
+	var blummyExplanation = document.getElementById( 'pc-blummy-explanation' );
+	var blummyButton = document.querySelector( '[data-pc-blummy-explanation]' );
+	if ( blummyButton && blummyExplanation ) {
+		blummyButton.addEventListener( 'click', function () {
+			blummyExplanation.showModal();
+		} );
+		blummyExplanation.addEventListener( 'click', function ( event ) {
+			if ( event.target === blummyExplanation ) {
+				var bounds = blummyExplanation.getBoundingClientRect();
+				if ( event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom ) {
+					blummyExplanation.close();
+				}
+			}
+		} );
+	}
+
 	function closest( element, selector ) {
 		while ( element && element !== document ) {
 			if ( matches( element, selector ) ) {
