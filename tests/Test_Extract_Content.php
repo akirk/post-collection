@@ -11,6 +11,21 @@ class Post_Collection_Extract_Content_Test_Plugin extends Post_Collection {
 }
 
 class Test_Extract_Content extends TestCase {
+	public function test_inline_iframe_document_does_not_leak_script_text_into_article() {
+		$plugin = new Post_Collection_Extract_Content_Test_Plugin();
+		$html   = '<html><head><script>const frame = `<html><body></body></html>`;'
+			. str_repeat( 'frame.contentWindow.document.close();', 60 )
+			. '</script></head><body><article><p>'
+			. str_repeat( 'The article explains how to spend a day off. ', 20 )
+			. '</p></article></body></html>';
+
+		$item = $plugin->extract_content( $html, 'https://example.org/article' );
+
+		$this->assertFalse( is_wp_error( $item ) );
+		$this->assertStringContainsString( 'The article explains', $item->content );
+		$this->assertStringNotContainsString( 'frame.contentWindow', $item->content );
+	}
+
 	public function test_webflow_rich_text_blocks_are_used_before_script_noise() {
 		$plugin = new Post_Collection_Extract_Content_Test_Plugin();
 		$html   = '<!doctype html><html><head><title>Getting started with loops | Claude by Anthropic</title></head><body>'

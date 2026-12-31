@@ -2851,6 +2851,19 @@ class Post_Collection {
 			return $html;
 		}
 
+		// libxml can end the document at </html> inside a script string and
+		// expose the remaining JavaScript as article text before XPath runs.
+		if ( method_exists( '\WP_HTML_Tag_Processor', 'set_modifiable_text' ) ) {
+			$processor = new \WP_HTML_Tag_Processor( $html );
+			while ( $processor->next_tag( 'SCRIPT' ) ) {
+				$processor->set_modifiable_text( '' );
+			}
+			$html = $processor->get_updated_html();
+		} else {
+			// Older WordPress versions cannot edit script bodies.
+			$html = preg_replace( '~<script(?=[\s/>])[^>]*>.*?</script\s*>~is', '', $html ) ?? $html;
+		}
+
 		$previous_errors = libxml_use_internal_errors( true );
 		$dom             = new \DOMDocument();
 		$loaded          = $dom->loadHTML( '<?xml encoding="UTF-8">' . $html, LIBXML_NOWARNING | LIBXML_NOERROR );
