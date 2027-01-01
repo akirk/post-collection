@@ -109,7 +109,8 @@ class Post_Collection_App {
 		add_action( 'wp_ajax_post_collection_bulk_move', array( $this, 'wp_ajax_bulk_move' ) );
 		add_action( 'wp_ajax_post_collection_trash_posts', array( $this, 'wp_ajax_trash_posts' ) );
 		add_filter( 'private_title_format', array( $this, 'filter_private_title_format' ), 10, 2 );
-		add_action( 'template_redirect', array( $this, 'fire_app_request' ), 1 );
+		// Let integrations validate password URLs before wp-app returns a 404 for anonymous requests at priority 0.
+		add_action( 'template_redirect', array( $this, 'fire_app_request' ), -1 );
 		add_action( 'wp_app_before_render', array( $this, 'add_collection_menu_items' ) );
 
 		$this->app->route( '' );
