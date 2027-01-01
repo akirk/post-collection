@@ -1412,6 +1412,33 @@ body.wp-app-body .pc-row-meta a.pc-row-source-link:focus {
 	height: auto;
 }
 
+.pc-detail-content figure:has(> img + figcaption) {
+	width: fit-content;
+	max-width: 100%;
+	margin-inline: auto;
+}
+
+.pc-detail-content img + figcaption {
+	contain: inline-size;
+}
+
+.pc-detail-content figcaption {
+	width: 90%;
+	margin: 0.5em auto 0;
+	text-align: center;
+	color: var(--pc-color-muted);
+	font-size: 0.875em;
+	line-height: 1.4;
+}
+
+.pc-detail-content figcaption > p:first-child {
+	margin-top: 0;
+}
+
+.pc-detail-content figcaption > p:last-child {
+	margin-bottom: 0;
+}
+
 .pc-youtube-embed {
 	aspect-ratio: 16 / 9;
 	width: 100%;
