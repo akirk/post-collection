@@ -109,7 +109,12 @@ class Post_Collection_App {
 		add_action( 'wp_ajax_post_collection_bulk_move', array( $this, 'wp_ajax_bulk_move' ) );
 		add_action( 'wp_ajax_post_collection_trash_posts', array( $this, 'wp_ajax_trash_posts' ) );
 		add_filter( 'private_title_format', array( $this, 'filter_private_title_format' ), 10, 2 );
-		add_action( 'template_redirect', array( $this, 'fire_app_request' ), 1 );
+		if ( defined( 'WpApp\Registry::BEFORE_ACCESS_CHECK' ) ) {
+			add_action( 'wp_app_before_access_check', array( $this, 'fire_app_request' ) );
+		} else {
+			// Older bundled wp-app versions check access during template_redirect.
+			add_action( 'wp', array( $this, 'fire_app_request' ), 10, 0 );
+		}
 		add_action( 'wp_app_before_render', array( $this, 'add_collection_menu_items' ) );
 
 		$this->app->route( '' );
@@ -205,9 +210,11 @@ class Post_Collection_App {
 	 * that a listener can serve a request that carries its own credentials — an
 	 * e-reader fetching an ePub over a password URL, say. A listener that
 	 * produces a response is expected to exit; returning lets the app carry on.
+	 *
+	 * @param string $app_path Registered app path when dispatched by wp-app.
 	 */
-	public function fire_app_request() {
-		if ( ! $this->is_app_request() ) {
+	public function fire_app_request( $app_path = self::PATH ) {
+		if ( self::PATH !== $app_path || ! $this->is_app_request() ) {
 			return;
 		}
 
