@@ -396,8 +396,10 @@ class Test_App_E_Reader_Hooks extends TestCase {
 		$_SERVER['REQUEST_URI']              = '/post-collection/' . $collection->slug . '/';
 		$GLOBALS['wp_test_query_vars']       = array( 'wp_app_request' => $collection->slug );
 
-		$app->fire_app_request();
+		$app->fire_app_request( 'other-app' );
+		$this->assertSame( array(), $seen );
 
+		$app->fire_app_request( 'post-collection' );
 		$this->assertCount( 1, $seen );
 		$this->assertInstanceOf( WP_Term::class, $seen[0] );
 		$this->assertSame( $collection->term_id, $seen[0]->term_id );
